@@ -1,6 +1,20 @@
 # Validation record
 
-Performed on 25 November 2026 using Node.js 24.22.3 on Linux.
+## Current centered/minimal UI revision — 1 December 2026
+
+This complete project combines the original Haven application and deployment files with the centered, minimal authentication interface. Login and registration share a centered card and consistent field/button sizing. Decorative backgrounds, animation controls, and CSS keyframe animations are absent. The browser uses HTML, CSS, and a small same-origin JavaScript enhancement; the script only checks password-confirmation feedback and focuses error notices. All security decisions remain in the Node.js backend.
+
+- `node scripts/check.mjs`: **passed** in the available Node.js 22.16.0 environment. It checks server and browser JavaScript syntax, CSS/JS asset wiring, centered layout rules, absence of decorative animation, the same-origin-only script policy, template IDs, and CSRF fields on POST forms.
+- Source inspection confirms the original Node.js authentication routes, cryptography, database adapter, SQL schema, session handling, rate limits, security logging, package files, Render blueprint, and GitHub Actions workflow were retained. The Render blueprint, GitHub workflow, package manifest/lockfile, and Turso schema are unchanged from the original upload.
+- The application serves `/css/style.css` and `/js/main.js` from its explicit asset allowlist. The Content Security Policy permits same-origin external JavaScript only; inline scripts and inline event handlers are not used. The browser script contains no authentication, authorization, CSRF, cryptographic, database, cookie, or storage logic.
+- The available runtime is Node.js 22.16.0, while the application requires Node.js 24.12+ and uses the built-in `node:crypto` Argon2 API. The full Node 24 integration suite was **not rerun** in this environment. The earlier 34-test result below is historical and applies to the prior project snapshot, not a fresh run of this UI revision.
+- Static HTML/CSS previews were rendered and visually inspected at 1366 × 768, 1024 × 768, 768 × 1024, and 390 × 844. The render check verified that login and registration cards remain horizontally centered, the forms fit without horizontal overflow, and the compact desktop registration layout leaves room for the footer. These are static layout previews, not a live browser session, live authentication test, or Render/Turso deployment test. Browser navigation was blocked by the execution environment, so no live-browser interaction test is claimed.
+
+The complete ZIP includes the original project structure, tests, documentation, deployment examples, Render blueprint, GitHub workflow, SQL schema, and dependency lockfile. Private `.env`, generated certificates/private keys, runtime databases, `node_modules`, and Git metadata are intentionally excluded. Keep your existing private deployment secrets and Turso data; no schema migration or new environment variable is introduced.
+
+## Previous full-system validation — 25 November 2026
+
+Performed using Node.js 24.22.3 on Linux.
 
 ## Executed checks
 

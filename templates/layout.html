@@ -5,55 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#080c16">
-  <meta name="description" content="Your own space. A secure way in. Create your Haven account and sign in.">
+  <meta name="description" content="Haven provides secure account access with password and authenticator verification.">
+  <meta name="referrer" content="same-origin">
   <title>{{title}} · Haven</title>
   <link rel="stylesheet" href="/css/style.css">
-  <script src="/js/main.js" defer></script>
 </head>
-<body data-page="{{page_name}}">
-  <a class="skip-link" href="#main-content">Skip to content</a>
-  <div class="ambient-grid" aria-hidden="true"></div>
-  <div class="workspace">
-    <header class="console-header">
-      <a class="brand" href="/" aria-label="Haven home"><span class="brand-mark" aria-hidden="true">h</span><span>haven<span class="brand-dot">.</span></span></a>
-      <div class="header-rule" aria-hidden="true"></div>
-      <span class="header-caption">ACCOUNT ACCESS</span>
-      <button class="motion-button" type="button" data-motion-toggle aria-pressed="false" hidden><span class="motion-icon" aria-hidden="true"></span><span data-motion-label>Pause motion</span></button>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="site-shell">
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Haven home">
+        <span class="brand-mark" aria-hidden="true">h</span>
+        <span class="brand-name">haven<span>.</span></span>
+      </a>
+      <span class="header-label">SECURE ACCOUNT ACCESS</span>
     </header>
-    <main class="app-shell">
-      <aside class="brand-panel" aria-label="Welcome to Haven">
-        <div class="brand-story">
-          <p class="eyebrow"><span aria-hidden="true"></span> A SPACE OF YOUR OWN</p>
-          <h1>Your space.<br><span>Your access.</span></h1>
-          <p class="brand-description">A familiar place.<br>A little more extraordinary.</p>
-        </div>
-        <div class="terrain-stage" aria-hidden="true">
-          <div class="terrain-frame frame-top"></div>
-          <canvas class="terrain-canvas" data-hud-terrain></canvas>
-          <svg class="terrain-fallback" viewBox="0 0 640 340" fill="none" aria-hidden="true">
-            <path d="M0 254Q100 134 210 199T430 167T640 216M0 269Q100 156 210 218T430 186T640 232M0 284Q100 178 210 237T430 205T640 248M0 299Q100 200 210 256T430 224T640 264M0 314Q100 222 210 275T430 243T640 280M0 329Q100 244 210 294T430 262T640 296"/>
-            <path d="M0 254L66 340M45 213L133 340M91 189L200 340M137 187L267 340M183 195L334 340M229 208L401 340M275 214L468 340M321 205L535 340M367 186L602 340M413 171L640 321M459 172L640 291M505 183L640 264M551 200L640 239"/>
-          </svg>
-          <div class="terrain-orbit orbit-one"></div>
-          <div class="terrain-orbit orbit-two"></div>
-          <span class="terrain-point point-one"></span><span class="terrain-point point-two"></span><span class="terrain-point point-three"></span>
-          <div class="terrain-frame frame-bottom"></div>
-        </div>
-        <div class="brand-bottom"><span class="small-bracket" aria-hidden="true"></span> Designed around you.</div>
-      </aside>
-      <section class="content-panel" id="main-content" tabindex="-1" aria-label="Account form">
-        <svg class="panel-frame" viewBox="0 0 480 640" preserveAspectRatio="none" aria-hidden="true" fill="none">
-          <path class="frame-main" d="M2 33L31 4H122L133 11H293L304 4H450L477 31V167L471 175V477L477 486V607L449 635H347L337 629H117L106 635H30L3 609V450L9 441V184L3 176Z"/>
-          <path class="frame-highlight" d="M10 75V37L36 12H91M386 12H445L469 36V84M469 557V601L444 627H389M91 627H36L11 603V565"/>
-          <path class="frame-accent" d="M62 6H109M371 634H417"/>
-          <path class="frame-detail" d="M147 4H166M171 4H175M180 4H184M189 4H193M198 4H202M307 636H313M318 636H324"/>
-        </svg>
-        <div class="panel-light" aria-hidden="true"></div>
+
+    <main class="main-content" id="main-content" tabindex="-1">
+      <section class="auth-card" aria-label="Account form">
         <div class="content-inner">{{body}}{{security}}</div>
       </section>
     </main>
-    <footer class="page-footer"><span class="footer-wordmark">HAVEN</span><span class="footer-rule" aria-hidden="true"></span><span class="footer-connection"><span class="tiny-lock" aria-hidden="true"></span> Your connection is encrypted.</span></footer>
+
+    <footer class="site-footer">
+      <span class="footer-brand">HAVEN</span>
+      <span class="footer-rule" aria-hidden="true"></span>
+      <span class="footer-note"><span class="footer-lock" aria-hidden="true"></span> Your connection is encrypted.</span>
+    </footer>
   </div>
-  <div class="sr-only" id="announcement" aria-live="polite"></div>
+  <script src="/js/main.js" defer></script>
 </body>
 </html>

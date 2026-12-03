@@ -515,3 +515,26 @@ test('Resend adapter sends the code as plain text and handles service rejection'
   await assert.rejects(sendResetCode(config, 'person@example.com', '01234567',
     async () => new Response(null, { status: 403 })), /rejected/);
 });
+
+test('Gmail sends through the authorized sender over HTTPS and stops on a revoked grant', async () => {
+  const gmail = { sender: 'haven@gmail.com', client_id: 'client', client_secret: 'secret', refresh_token: 'refresh' };
+  const calls = [];
+  await sendResetCode({ gmail }, 'member@example.org', '00001234', async (url, init) => {
+    calls.push(url);
+    if (url === 'https://oauth2.googleapis.com/token') {
+      assert.equal(init.body.get('refresh_token'), 'refresh');
+      return Response.json({ access_token: 'short-token' });
+    }
+    assert.equal(url, 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send');
+    assert.equal(init.headers.Authorization, 'Bearer short-token');
+    const message = Buffer.from(JSON.parse(init.body).raw, 'base64url').toString();
+    assert.match(message, /From: Haven Accounts <haven@gmail.com>\r\nTo: <member@example.org>/);
+    assert.match(message, /\r\n\r\n00001234\r\n/);
+    return Response.json({ id: 'accepted' });
+  });
+  assert.equal(calls.length, 2);
+  await assert.rejects(sendResetCode({ gmail }, 'member@example.org', '00001234', async url => {
+    assert.equal(url, 'https://oauth2.googleapis.com/token');
+    return new Response(null, { status: 400 });
+  }), /authorization failed/);
+});

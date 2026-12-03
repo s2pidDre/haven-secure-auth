@@ -15,8 +15,19 @@
   </div>
   <div class="form-field">
     <label for="password">Password</label>
-    <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+    <div class="password-input-wrap">
+      <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+      <button class="password-toggle js-only" type="button" data-password-toggle="password" aria-label="Show password" aria-pressed="false">Show</button>
+    </div>
   </div>
-  <p class="form-helper">You’ll verify with an authenticator code next.</p>
+  <div class="form-options">
+    <label class="remember-control" for="remember-me">
+      <input id="remember-me" name="remember_me" type="checkbox" value="yes" {{remember_checked}}>
+      <span>Remember me</span>
+    </label>
+    <a class="form-link" href="/forgot-password">Forgot password?</a>
+  </div>
+  <p class="form-helper">Remember me keeps this device signed in for up to 30 days, with a seven-day inactivity limit. Use it only on a device you control.</p>
+  <p class="form-helper">You’ll still verify with an authenticator code next.</p>
   <button class="primary-button" type="submit">Sign in</button>
 </form>

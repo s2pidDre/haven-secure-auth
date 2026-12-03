@@ -1,16 +1,19 @@
 # Validation record
 
-## Current centered/minimal UI revision — 1 December 2026
+## Current login and recovery feature revision — 3 December 2026
 
-This complete project combines the original Haven application and deployment files with the centered, minimal authentication interface. Login and registration share a centered card and consistent field/button sizing. Decorative backgrounds, animation controls, and CSS keyframe animations are absent. The browser uses HTML, CSS, and a small same-origin JavaScript enhancement; the script only checks password-confirmation feedback and focuses error notices. All security decisions remain in the Node.js backend.
+This revision adds the requested login and registration conveniences while retaining the existing Node.js security backend and the existing Turso schema. The login page now includes Remember me and Forgot password. Password fields on login, registration, and password reset have progressive show/hide controls. Registration and password reset include password requirements and a client-side strength hint; this hint is advisory only, and the server continues to enforce the actual password policy.
 
-- `node scripts/check.mjs`: **passed** in the available Node.js 22.16.0 environment. It checks server and browser JavaScript syntax, CSS/JS asset wiring, centered layout rules, absence of decorative animation, the same-origin-only script policy, template IDs, and CSRF fields on POST forms.
-- Source inspection confirms the original Node.js authentication routes, cryptography, database adapter, SQL schema, session handling, rate limits, security logging, package files, Render blueprint, and GitHub Actions workflow were retained. The Render blueprint, GitHub workflow, package manifest/lockfile, and Turso schema are unchanged from the original upload.
-- The application serves `/css/style.css` and `/js/main.js` from its explicit asset allowlist. The Content Security Policy permits same-origin external JavaScript only; inline scripts and inline event handlers are not used. The browser script contains no authentication, authorization, CSRF, cryptographic, database, cookie, or storage logic.
-- The available runtime is Node.js 22.16.0, while the application requires Node.js 24.12+ and uses the built-in `node:crypto` Argon2 API. The full Node 24 integration suite was **not rerun** in this environment. The earlier 34-test result below is historical and applies to the prior project snapshot, not a fresh run of this UI revision.
-- Static HTML/CSS previews were rendered and visually inspected at 1366 × 768, 1024 × 768, 768 × 1024, and 390 × 844. The render check verified that login and registration cards remain horizontally centered, the forms fit without horizontal overflow, and the compact desktop registration layout leaves room for the footer. These are static layout previews, not a live browser session, live authentication test, or Render/Turso deployment test. Browser navigation was blocked by the execution environment, so no live-browser interaction test is claimed.
+Password recovery does not use email delivery. The user enters the account email, then must prove possession of the account's already-enrolled TOTP authenticator or an unused recovery code. The request flow uses a generic verification screen for known, unknown, and ineligible accounts. A successful factor check creates a five-minute, single-use reset authorization. A successful password change updates the Argon2id hash and revokes every session for that account. This feature does not recover accounts when both the authenticator and all recovery codes are lost.
 
-The complete ZIP includes the original project structure, tests, documentation, deployment examples, Render blueprint, GitHub workflow, SQL schema, and dependency lockfile. Private `.env`, generated certificates/private keys, runtime databases, `node_modules`, and Git metadata are intentionally excluded. Keep your existing private deployment secrets and Turso data; no schema migration or new environment variable is introduced.
+Remember me is implemented server-side without a schema migration: selected sessions receive a 30-day absolute lifetime, a seven-day idle limit, and a persistent Secure/HttpOnly/SameSite cookie. Without the option, the authenticated cookie is a browser-session cookie and the server session retains the original 15-minute idle and eight-hour absolute limits. Both paths still require MFA. The implementation derives the timeout class from existing session timestamps; no new database field or SQL migration is required.
+
+- `node scripts/check.mjs`: **passed** in the available Node.js 22.16.0 environment. It checks JavaScript syntax, asset wiring, centered layout rules, no-animation policy, template IDs, CSRF fields, password controls, and recovery routes.
+- Source inspection confirms `render.yaml`, `.github/workflows/security-checks.yml`, `package.json`, `package-lock.json`, `sql/001-auth.sql`, and the Turso database adapter were not changed for this feature. No new environment variable, email provider, or database migration is introduced.
+- The six new integration tests are included for Remember me persistence/expiry, default browser-session behavior, factor-protected password reset and session revocation, generic handling of unknown email addresses, and single-use reset authorization. The complete 40-test Node 24 suite was **not rerun** here because the available runtime is Node.js 22.16.0 and the project requires Node.js 24.12+ with the built-in `node:crypto` Argon2 API. Do not treat the new integration tests as passed until the existing GitHub Actions/Node 24 workflow runs them.
+- Browser rendering and click testing were not completed in a real browser in this environment. The CSS, HTML, JavaScript syntax, route wiring, and test coverage were inspected, but this report does not claim live-browser interaction testing, live Render testing, or a hosted Turso test.
+
+The complete project ZIP preserves the original project structure and deployment configuration. Private `.env`, generated certificates/private keys, runtime databases, `node_modules`, and Git metadata are excluded. Keep your existing private deployment secrets and Turso data. The new password-reset flow uses existing tables and columns only.
 
 ## Previous full-system validation — 25 November 2026
 
@@ -68,6 +71,12 @@ The additional checks cover:
 32. Health probes expose no account data, database details, or session cookie.
 33. Deployment and CI definitions select the Free plan, omit paid disks and expiring Render Postgres databases, and keep repository permissions read-only.
 34. A complete registration/password/MFA/welcome/logout flow runs through the real libSQL client, and an authenticated session plus account survives closing and reopening the application and database client. Render ingress is simulated in this local test; public edge behavior is not claimed as live-tested.
+35. Remember me creates a persistent 30-day cookie/session with a seven-day idle limit, while still requiring MFA.
+36. Without Remember me, the authenticated cookie is browser-session-only and the server applies the original eight-hour absolute and 15-minute idle limits.
+37. Password reset requires an existing MFA factor, changes the Argon2id password hash, and revokes sessions on other devices.
+38. Unknown and ineligible email addresses receive the same password-reset verification flow without account-existence disclosure.
+39. An unused recovery code can authorize password reset and is consumed exactly once.
+40. Reset authorization is single-use, while invalid new-password submissions leave the short-lived authorization available for a corrected attempt.
 
 Additional verification:
 

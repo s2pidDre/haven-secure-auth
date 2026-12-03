@@ -19,12 +19,28 @@
   </div>
   <div class="form-field">
     <label for="password">Password</label>
-    <input id="password" name="password" type="password" minlength="15" maxlength="128" autocomplete="new-password" aria-describedby="password-help" required>
-    <p class="helper" id="password-help">Use 15–128 characters. A long, unique passphrase is recommended.</p>
+    <div class="password-input-wrap">
+      <input id="password" name="password" type="password" minlength="15" maxlength="128" autocomplete="new-password" aria-describedby="password-help" data-password-strength-input required>
+      <button class="password-toggle js-only" type="button" data-password-toggle="password" aria-label="Show password" aria-pressed="false">Show</button>
+    </div>
+    <div class="password-guidance" data-password-guidance data-level="0">
+      <div class="strength-heading js-only"><span>Password guidance</span><span data-strength-label aria-live="polite">Not entered</span></div>
+      <div class="strength-track js-only" aria-hidden="true"><span class="strength-fill"></span></div>
+      <ul class="password-requirements" id="password-help">
+        <li data-password-length>Use 15–128 characters.</li>
+        <li data-password-printable>Use printable characters.</li>
+        <li>Choose a unique passphrase that you do not reuse elsewhere.</li>
+        <li>Avoid common, predictable, or repeated-character passwords.</li>
+      </ul>
+      <p class="helper">The server checks these requirements again when you submit.</p>
+    </div>
   </div>
   <div class="form-field">
     <label for="confirm-password">Confirm password</label>
-    <input id="confirm-password" name="confirm_password" type="password" minlength="15" maxlength="128" autocomplete="new-password" required>
+    <div class="password-input-wrap">
+      <input id="confirm-password" name="confirm_password" type="password" minlength="15" maxlength="128" autocomplete="new-password" required>
+      <button class="password-toggle js-only" type="button" data-password-toggle="confirm-password" aria-label="Show confirmation password" aria-pressed="false">Show</button>
+    </div>
   </div>
   <button class="primary-button" type="submit">Create account</button>
   <p class="form-helper">Have an authenticator app ready. You’ll set it up when you first sign in.</p>

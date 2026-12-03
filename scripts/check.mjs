@@ -20,6 +20,10 @@ const layout = readFileSync('templates/layout.html', 'utf8');
 const app = readFileSync('lib/app.mjs', 'utf8');
 const styles = readFileSync('public/css/style.css', 'utf8');
 const browserScript = readFileSync('public/js/main.js', 'utf8');
+const login = readFileSync('templates/login.html', 'utf8');
+const register = readFileSync('templates/register.html', 'utf8');
+const forgot = readFileSync('templates/forgot-password.html', 'utf8');
+const reset = readFileSync('templates/password-reset.html', 'utf8');
 if (!layout.includes('/css/style.css') || !styles.length) {
   console.error('The shared stylesheet reference or stylesheet file is missing.'); failures++;
 }
@@ -34,6 +38,21 @@ if (!/input\[type=["']hidden["']\]\s*\{[^}]*display:\s*none/s.test(styles)) {
 }
 if (/animation\s*:|@keyframes/i.test(styles) || /data-(?:motion-toggle|hud-terrain)/i.test(layout)) {
   console.error('Decorative animations and motion controls must be absent.'); failures++;
+}
+if (!login.includes('name="remember_me"') || !login.includes('href="/forgot-password"')) {
+  console.error('The login page must provide the Remember me and password recovery controls.'); failures++;
+}
+if (!register.includes('data-password-strength-input') || !register.includes('data-password-toggle="password"') ||
+    !reset.includes('data-password-strength-input') || !reset.includes('data-password-toggle="confirm-password"')) {
+  console.error('Registration and password reset must include password guidance and show/hide controls.'); failures++;
+}
+if (!forgot.includes('name="csrf"') || !reset.includes('action="/password-reset"') ||
+    !app.includes("'/forgot-password': ['csrf', 'email']") || !app.includes("'/password-reset': ['csrf', 'password', 'confirm_password']")) {
+  console.error('Password recovery routes and CSRF-protected forms are incomplete.'); failures++;
+}
+if (!browserScript.includes('data-password-toggle') || !browserScript.includes('data-password-strength-input') ||
+    /localStorage|sessionStorage|document\.cookie/.test(browserScript)) {
+  console.error('Password enhancements must be progressive and must not store credentials or session data.'); failures++;
 }
 if (!app.includes("script-src 'self'") || /script-src[^;]*unsafe-inline/.test(app)) {
   console.error('CSP must allow only same-origin external scripts, not inline scripts.'); failures++;
@@ -56,4 +75,4 @@ for (const file of filesAt('templates').filter(file => file.endsWith('.html'))) 
   }
 }
 if (failures) { console.error(`${failures} check(s) failed.`); process.exitCode = 1; }
-else console.log('JavaScript syntax, centered layout, local CSS/JS assets, CSP, no-animation policy, template IDs, and POST CSRF fields passed.');
+else console.log('JavaScript syntax, centered layout, local assets, CSP, no-animation policy, template IDs, POST CSRF fields, password controls, and recovery routes passed.');

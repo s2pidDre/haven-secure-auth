@@ -33,9 +33,14 @@ class Browser {
     const page = await this.request('/register');
     return this.request('/register', { method: 'POST', data: { csrf: this.token(page), name, email, password, confirm_password: password } });
   }
-  async login(email = 'person@example.com', pass = password) {
+  async login(email = 'person@example.com', pass = password, rememberMe = false) {
     const page = await this.request('/login');
-    return this.request('/login', { method: 'POST', data: { csrf: this.token(page), email, password: pass } });
+    return this.request('/login', { method: 'POST', data: { csrf: this.token(page), email, password: pass, remember_me: rememberMe ? 'yes' : '' } });
+  }
+  async verify(secret) {
+    const view = await this.request('/mfa');
+    const response = await this.request('/mfa', { method: 'POST', data: { csrf: this.token(view), code: totp(secret, Math.floor(Date.now() / 30000)) } });
+    return { view, response };
   }
   async enroll() {
     const view = await this.request('/mfa');
@@ -83,6 +88,13 @@ test('Pages, asset references, POST forms, HTTPS headers, and cookie flags are p
   assert.equal(/<script\b[^>]*src=\"\/js\/main\.js\"[^>]*defer/i.test(registerPage.body), true);
   assert.equal(/<script\b(?![^>]*\bsrc=)[^>]*>/i.test(registerPage.body), false);
   assert.equal(registerPage.body.includes('data-motion-toggle'), false);
+  assert.match(response.body, /name="remember_me"/);
+  assert.match(response.body, /href="\/forgot-password"/);
+  assert.match(response.body, /data-password-toggle="password"/);
+  assert.match(registerPage.body, /data-password-strength-input/);
+  assert.match(registerPage.body, /data-password-length/);
+  assert.equal((await browser.request('/forgot-password')).status, 200);
+  assert.equal((await browser.request('/password-reset')).headers.location, '/login');
   assert.equal(response.headers['referrer-policy'], 'same-origin', 'Native POST forms must retain their Origin without sending referrers to other sites');
   assert.match(response.headers['strict-transport-security'], /max-age/);
   for (const path of ['/register', '/css/style.css', '/js/main.js']) assert.equal((await browser.request(path)).status, 200);
@@ -243,6 +255,162 @@ test('Expired, idle, and pending sessions cannot access protected resources', as
   const view = await browser.request('/login');
   (await app.store.prepare('UPDATE sessions SET last_seen=?').run(Date.now() - 16 * 60000));
   assert.equal((await browser.request('/login', { method: 'POST', data: { csrf: browser.token(view), email: 'person@example.com', password } })).status, 403);
+});
+test('Remember me creates a persistent 30-day session with a seven-day idle timeout', async () => {
+  const browser = new Browser();
+  await browser.register();
+  await browser.login('person@example.com', password, true);
+  const { response } = await browser.enroll();
+  assert.equal(response.status, 303);
+  const cookie = response.headers['set-cookie'][0];
+  assert.match(cookie, /Max-Age=2592000/);
+  const id = browser.cookie.split('=')[1];
+  const row = await app.store.prepare('SELECT * FROM sessions WHERE id_hash=?').get(digest(id));
+  assert.equal(row.expires_at - row.created_at, 30 * 24 * 60 * 60 * 1000);
+  await app.store.prepare('UPDATE sessions SET last_seen=? WHERE id_hash=?').run(Date.now() - 16 * 60 * 1000, row.id_hash);
+  assert.equal((await browser.request('/logged-in')).status, 200, 'remembered sessions survive more than the normal 15-minute idle window');
+});
+test('Without remember me, authenticated cookies are browser-session cookies with the normal eight-hour limit', async () => {
+  const browser = new Browser();
+  await browser.register();
+  await browser.login();
+  const { response } = await browser.enroll();
+  const cookie = response.headers['set-cookie'][0];
+  assert.doesNotMatch(cookie, /Max-Age=/);
+  const id = browser.cookie.split('=')[1];
+  const row = await app.store.prepare('SELECT * FROM sessions WHERE id_hash=?').get(digest(id));
+  assert.equal(row.expires_at - row.created_at, 8 * 60 * 60 * 1000);
+});
+test('Password reset requires an existing MFA factor, updates the hash, and revokes all sessions', async () => {
+  const browser = new Browser();
+  await browser.register();
+  await browser.login();
+  const { secret } = await browser.enroll();
+
+  // Keep a second authenticated device to prove reset invalidates all existing sessions.
+  const other = new Browser();
+  await other.login();
+  await app.store.prepare('UPDATE users SET last_totp_step=-1 WHERE email=?').run('person@example.com');
+  const otherVerification = await other.verify(secret);
+  assert.equal(otherVerification.response.status, 303);
+  assert.equal((await other.request('/logged-in')).status, 200);
+
+  const loggedIn = await browser.request('/logged-in');
+  const loggedOut = await browser.request('/logout', { method: 'POST', data: { csrf: browser.token(loggedIn) } });
+  assert.equal(loggedOut.status, 303);
+  const forgot = await browser.request('/forgot-password');
+  const requested = await browser.request('/forgot-password', { method: 'POST', data: { csrf: browser.token(forgot), email: 'person@example.com' } });
+  assert.equal(requested.status, 303);
+  assert.equal(requested.headers.location, '/mfa');
+  const mfa = await browser.request('/mfa');
+  assert.match(mfa.body, /does not sign you in/i);
+
+  // Use the next TOTP step if the prior device used the current step.
+  await app.store.prepare('UPDATE users SET last_totp_step=-1 WHERE email=?').run('person@example.com');
+  const verified = await browser.request('/mfa', { method: 'POST', data: {
+    csrf: browser.token(mfa), code: totp(secret, Math.floor(Date.now() / 30000))
+  } });
+  assert.equal(verified.status, 303);
+  assert.equal(verified.headers.location, '/password-reset');
+  const reset = await browser.request('/password-reset');
+  assert.equal(reset.status, 200);
+  assert.match(reset.body, /Choose a new password/);
+  const nextPassword = 'A new private garden has 94 lanterns!';
+  const changed = await browser.request('/password-reset', { method: 'POST', data: {
+    csrf: browser.token(reset), password: nextPassword, confirm_password: nextPassword
+  } });
+  assert.equal(changed.status, 303);
+  assert.equal(changed.headers.location, '/login');
+  assert.equal((await other.request('/logged-in')).headers.location, '/login', 'other device session must be revoked');
+  const loginPage = await browser.request('/login');
+  assert.match(loginPage.body, /Password updated/);
+  assert.equal((await browser.request('/login', { method: 'POST', data: {
+    csrf: browser.token(loginPage), email: 'person@example.com', password
+  } })).status, 401);
+  const freshLogin = await browser.request('/login');
+  assert.equal((await browser.request('/login', { method: 'POST', data: {
+    csrf: browser.token(freshLogin), email: 'person@example.com', password: nextPassword
+  } })).headers.location, '/mfa');
+  const events = JSON.stringify(await app.store.prepare('SELECT event FROM security_events').all());
+  assert.match(events, /password_reset_requested/);
+  assert.match(events, /password_reset_factor_verified/);
+  assert.match(events, /password_reset_succeeded/);
+});
+test('Forgot-password requests do not reveal whether an email is registered', async () => {
+  const browser = new Browser();
+  const page = await browser.request('/forgot-password');
+  const requested = await browser.request('/forgot-password', { method: 'POST', data: {
+    csrf: browser.token(page), email: 'not-registered@example.com'
+  } });
+  assert.equal(requested.status, 303);
+  assert.equal(requested.headers.location, '/mfa');
+  const mfa = await browser.request('/mfa');
+  assert.match(mfa.body, /Verify your account/);
+  const failed = await browser.request('/mfa', { method: 'POST', data: {
+    csrf: browser.token(mfa), code: '123456'
+  } });
+  assert.equal(failed.status, 401);
+  assert.match(failed.body, /Invalid or already used verification code/);
+  assert.equal((await app.store.prepare('SELECT COUNT(*) AS n FROM users').get()).n, 0);
+});
+test('An unused recovery code can authorize a password reset and is consumed once', async () => {
+  const browser = new Browser();
+  await browser.register();
+  await browser.login();
+  await browser.enroll();
+  const recoveryPage = await browser.request('/recovery');
+  const recoveryCode = /<li><code>([^<]+)<\/code><\/li>/.exec(recoveryPage.body)?.[1];
+  assert.ok(recoveryCode, 'an unused recovery code is displayed after enrollment');
+  assert.equal((await app.store.prepare('SELECT COUNT(*) AS n FROM recovery_codes').get()).n, 8);
+
+  const loggedIn = await browser.request('/logged-in');
+  await browser.request('/logout', { method: 'POST', data: { csrf: browser.token(loggedIn) } });
+  const forgot = await browser.request('/forgot-password');
+  await browser.request('/forgot-password', { method: 'POST', data: { csrf: browser.token(forgot), email: 'person@example.com' } });
+  const mfa = await browser.request('/mfa');
+  const verified = await browser.request('/mfa', { method: 'POST', data: { csrf: browser.token(mfa), code: recoveryCode } });
+  assert.equal(verified.status, 303);
+  assert.equal(verified.headers.location, '/password-reset');
+  assert.equal((await app.store.prepare('SELECT COUNT(*) AS n FROM recovery_codes').get()).n, 7);
+  const reset = await browser.request('/password-reset');
+  const nextPassword = 'Recovery code used for reset 2040!';
+  const changed = await browser.request('/password-reset', { method: 'POST', data: {
+    csrf: browser.token(reset), password: nextPassword, confirm_password: nextPassword
+  } });
+  assert.equal(changed.status, 303);
+  assert.equal(changed.headers.location, '/login');
+});
+test('Password reset authorization is single-use and invalid passwords do not consume it', async () => {
+  const browser = new Browser();
+  await browser.register();
+  await browser.login();
+  const { secret } = await browser.enroll();
+  const loggedIn = await browser.request('/logged-in');
+  await browser.request('/logout', { method: 'POST', data: { csrf: browser.token(loggedIn) } });
+  const forgot = await browser.request('/forgot-password');
+  await browser.request('/forgot-password', { method: 'POST', data: { csrf: browser.token(forgot), email: 'person@example.com' } });
+  const mfa = await browser.request('/mfa');
+  await app.store.prepare('UPDATE users SET last_totp_step=-1 WHERE email=?').run('person@example.com');
+  const verified = await browser.request('/mfa', { method: 'POST', data: {
+    csrf: browser.token(mfa), code: totp(secret, Math.floor(Date.now() / 30000))
+  } });
+  assert.equal(verified.headers.location, '/password-reset');
+  const reset = await browser.request('/password-reset');
+  const invalid = await browser.request('/password-reset', { method: 'POST', data: {
+    csrf: browser.token(reset), password: 'too-short', confirm_password: 'too-short'
+  } });
+  assert.equal(invalid.status, 422);
+  assert.match(invalid.body, /15–128 characters/);
+  const retryPage = await browser.request('/password-reset');
+  const changed = await browser.request('/password-reset', { method: 'POST', data: {
+    csrf: browser.token(retryPage), password: 'A longer and unique phrase 2030!', confirm_password: 'A longer and unique phrase 2030!'
+  } });
+  assert.equal(changed.status, 303);
+  assert.equal(changed.headers.location, '/login');
+  const replay = await browser.request('/password-reset', { method: 'POST', data: {
+    csrf: browser.token(retryPage), password: 'Another longer phrase 2031!', confirm_password: 'Another longer phrase 2031!'
+  } });
+  assert.equal(replay.status, 403);
 });
 test('Audit events omit passwords, raw emails, IP addresses, cookies, and authenticator secrets', async () => {
   const browser = new Browser(); await browser.register(); await browser.login(); const { secret } = await browser.enroll();

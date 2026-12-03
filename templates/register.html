@@ -1,21 +1,14 @@
-<div class="page-top">
-  <span class="step-tag">CREATE ACCOUNT</span>
-  <span class="small-label">Already a member? <a href="/login">Sign in</a></span>
-</div>
-<header class="form-heading">
-  <h1>Create your Haven.</h1>
-  <p>Set up your account to get started.</p>
-</header>
+<h1>Create account</h1>
 {{error}}{{message}}
 <form method="post" action="/register" class="auth-form">
   <input type="hidden" name="csrf" value="{{csrf}}">
   <div class="form-field">
-    <label for="name">Your name</label>
-    <input id="name" name="name" type="text" maxlength="80" value="{{name}}" autocomplete="name" placeholder="What should we call you?" required>
+    <label for="name">Name</label>
+    <input id="name" name="name" type="text" maxlength="80" value="{{name}}" autocomplete="name" required>
   </div>
   <div class="form-field">
     <label for="email">Email address</label>
-    <input id="email" name="email" type="email" maxlength="254" value="{{email}}" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required>
+    <input id="email" name="email" type="email" maxlength="254" value="{{email}}" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required>
   </div>
   <div class="form-field">
     <label for="password">Password</label>
@@ -24,15 +17,8 @@
       <button class="password-toggle js-only" type="button" data-password-toggle="password" aria-label="Show password" aria-pressed="false">Show</button>
     </div>
     <div class="password-guidance" data-password-guidance data-level="0">
-      <div class="strength-heading js-only"><span>Password guidance</span><span data-strength-label aria-live="polite">Not entered</span></div>
-      <div class="strength-track js-only" aria-hidden="true"><span class="strength-fill"></span></div>
-      <ul class="password-requirements" id="password-help">
-        <li data-password-length>Use 15–128 characters.</li>
-        <li data-password-printable>Use printable characters.</li>
-        <li>Choose a unique passphrase that you do not reuse elsewhere.</li>
-        <li>Avoid common, predictable, or repeated-character passwords.</li>
-      </ul>
-      <p class="helper">The server checks these requirements again when you submit.</p>
+      <p class="helper" id="password-help"><span data-password-length>Use 15–128 characters</span> in a unique passphrase.</p>
+      <span class="strength-feedback js-only" data-strength-label aria-live="polite"></span>
     </div>
   </div>
   <div class="form-field">
@@ -43,5 +29,5 @@
     </div>
   </div>
   <button class="primary-button" type="submit">Create account</button>
-  <p class="form-helper">Have an authenticator app ready. You’ll set it up when you first sign in.</p>
 </form>
+<p class="alternate-action"><a href="/login">Back to sign in</a></p>

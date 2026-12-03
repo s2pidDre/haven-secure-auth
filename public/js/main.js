@@ -34,7 +34,6 @@
   if (strengthInput && guidance) {
     const label = guidance.querySelector('[data-strength-label]');
     const lengthRule = guidance.querySelector('[data-password-length]');
-    const printableRule = guidance.querySelector('[data-password-printable]');
     const updateStrength = () => {
       const value = strengthInput.value;
       const length = Array.from(value).length;
@@ -43,7 +42,7 @@
       const repeated = value.length > 0 && /^(.)\1+$/u.test(value);
       const distinct = new Set(Array.from(value)).size;
       let level = 0;
-      let message = 'Not entered';
+      let message = '';
       if (value) {
         if (!lengthOk) { level = 1; message = 'Too short or too long'; }
         else if (!printable || repeated) { level = 1; message = 'Needs improvement'; }
@@ -54,7 +53,6 @@
       guidance.dataset.level = String(level);
       if (label) label.textContent = message;
       if (lengthRule) lengthRule.classList.toggle('is-met', lengthOk);
-      if (printableRule) printableRule.classList.toggle('is-met', printable && value.length > 0);
     };
     strengthInput.addEventListener('input', updateStrength);
     updateStrength();

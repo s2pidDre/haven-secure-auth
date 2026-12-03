@@ -1,3 +1,4 @@
+import { page } from '../lib/views.mjs';
 import test, { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import https from 'node:https';
@@ -155,7 +156,7 @@ test('Unknown accounts, wrong passwords, oversized passwords, and injection use 
     assert.equal(result.body.includes('account does not exist'), false);
   }
 });
-test('Complete enrollment rotates sessions, encrypts TOTP, escapes names, and guards the welcome page', async () => {
+test('Complete enrollment rotates sessions, encrypts TOTP and guards the signed-in page', async () => {
   const browser = new Browser(); await browser.register('person@example.com', '<script>alert(1)</script>');
   const anonymous = browser.cookie; assert.equal((await browser.login()).headers.location, '/mfa');
   const pending = browser.cookie; assert.notEqual(pending, anonymous);
@@ -167,7 +168,9 @@ test('Complete enrollment rotates sessions, encrypts TOTP, escapes names, and gu
   const row = (await app.store.prepare('SELECT * FROM sessions').get());
   assert.equal(row.id_hash, digest(browser.cookie.split('=')[1])); assert.notEqual(row.id_hash, browser.cookie.split('=')[1]);
   const welcome = await browser.request('/logged-in'); assert.equal(welcome.status, 200);
-  assert.ok(welcome.body.includes('&lt;script&gt;alert(1)&lt;/script&gt;')); assert.equal(welcome.body.includes('<script>alert'), false);
+  assert.match(welcome.body, /<h1>Signed in<\/h1>/);
+  assert.match(welcome.body, /action="\/logout"/);
+  assert.equal(welcome.body.includes('alert(1)'), false);
   assert.equal((await browser.request('/logged-in', { cookie: pending })).headers.location, '/login');
 });
 test('Recovery codes are shown once and accepted once; reused TOTP is rejected', async () => {
@@ -417,4 +420,10 @@ test('Audit events omit passwords, raw emails, IP addresses, cookies, and authen
   const events = JSON.stringify((await app.store.prepare('SELECT * FROM security_events').all()));
   for (const sensitive of [password, 'person@example.com', '127.0.0.1', browser.cookie.split('=')[1], secret]) assert.equal(events.includes(sensitive), false);
   for (const event of ['registration_submitted', 'password_verified', 'mfa_enabled', 'login_succeeded']) assert.ok(events.includes(event));
+});
+
+test('Registration escapes the submitted name when the form is shown again', () => {
+  const html = page('register', { name: '<script>alert(1)</script>' });
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.equal(html.includes('<script>alert(1)</script>'), false);
 });

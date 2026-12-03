@@ -171,9 +171,9 @@ test('The full libSQL-backed hosted flow and authenticated session survive an ap
     const secret = /id="setup-key">([^<]+)</.exec(view.body)[1];
     assert.equal((await visit('/mfa', { csrf: csrf(view), code: totp(secret, Math.floor(Date.now() / 30000)) })).headers.location, '/recovery');
     assert.equal((await visit('/recovery')).status, 200);
-    view = await visit('/logged-in'); assert.equal(view.status, 200); assert.ok(view.body.includes('Hosted Ari'));
+    view = await visit('/logged-in'); assert.equal(view.status, 200); assert.match(view.body, /<h1>Signed in<\/h1>/);
     await stop(); await start();
-    view = await visit('/logged-in'); assert.equal(view.status, 200); assert.ok(view.body.includes('hosted@example.com'));
+    view = await visit('/logged-in'); assert.equal(view.status, 200); assert.match(view.body, /action="\/logout"/);
     assert.equal((await visit('/logout', { csrf: csrf(view) })).headers.location, '/login');
     assert.equal((await visit('/logged-in')).headers.location, '/login');
   } finally { await stop(); rmSync(folder, { recursive: true, force: true }); }

@@ -12,27 +12,9 @@
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
-  <div class="site-shell">
-    <header class="site-header">
-      <a class="brand" href="/" aria-label="Haven home">
-        <span class="brand-mark" aria-hidden="true">h</span>
-        <span class="brand-name">haven<span>.</span></span>
-      </a>
-      <span class="header-label">SECURE ACCOUNT ACCESS</span>
-    </header>
-
-    <main class="main-content" id="main-content" tabindex="-1">
-      <section class="auth-card" aria-label="Account form">
-        <div class="content-inner">{{body}}{{security}}</div>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <span class="footer-brand">HAVEN</span>
-      <span class="footer-rule" aria-hidden="true"></span>
-      <span class="footer-note"><span class="footer-lock" aria-hidden="true"></span> Your connection is encrypted.</span>
-    </footer>
-  </div>
+  <main class="main-content" id="main-content" tabindex="-1">
+    <div class="auth-card">{{body}}</div>
+  </main>
   <script src="/js/main.js" defer></script>
 </body>
 </html>

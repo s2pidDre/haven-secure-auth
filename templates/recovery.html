@@ -1,15 +1,11 @@
-<div class="page-top">
-  <span class="step-tag">RECOVERY CODES</span>
-  <span class="small-label">Keep these private</span>
-</div>
 <header class="form-heading">
-  <h1>Save your backup codes.</h1>
-  <p>Use a recovery code if you lose access to your authenticator.</p>
+  <h1>Save your recovery codes</h1>
+  <p>If you lose your authenticator, use one of these codes to sign in. Each code works once.</p>
 </header>
 {{message}}
 <ul class="recovery-codes" id="recovery-codes" aria-label="Your one-time recovery codes">{{code_list}}</ul>
-<p class="helper recovery-instructions">Select and copy these codes manually. Each code works once. Store them somewhere private, separate from your password.</p>
+<p class="helper recovery-instructions">{{saved_hint}}</p>
 <form method="post" action="/recovery/continue" class="auth-form">
   <input type="hidden" name="csrf" value="{{csrf}}">
-  <button class="primary-button" type="submit">Continue to my space</button>
+  <button class="primary-button" type="submit">Continue</button>
 </form>

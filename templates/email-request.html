@@ -1,0 +1,15 @@
+<header class="form-heading">
+  <h1>Forgot your password?</h1>
+  <p>Enter your account email to receive a reset code.</p>
+</header>
+{{error}}
+<form method="post" action="/email-reset/request" class="auth-form">
+  <input type="hidden" name="csrf" value="{{csrf}}">
+  <div class="form-field">
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" maxlength="254" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required>
+  </div>
+  <button class="primary-button" type="submit">Email me a code</button>
+</form>
+<p class="alternate-action"><a href="/forgot-password/factor">Use an authenticator or recovery code</a></p>
+<p class="alternate-action"><a href="/login">Back to sign in</a></p>

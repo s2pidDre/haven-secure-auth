@@ -37,7 +37,26 @@ To renew an expired self-signed localhost certificate instead, stop Node, move b
 
 TOTP is mandatory for every account. There is no password-only bypass. Setup and MFA verification sessions last five minutes. Without **Remember me**, the authenticated cookie is a browser-session cookie and the server session expires after 15 minutes of inactivity or eight hours total, whichever comes first. With **Remember me**, the browser cookie and server session can last up to 30 days, with a seven-day inactivity limit. Both choices still require password plus MFA at sign-in; Remember me never skips the second factor. Reloading or using the page updates activity; an idle browser tab does not keep a session alive.
 
-Forgot-password recovery requires the account email plus a current code from the authenticator already enrolled on that account or one unused recovery code. Haven does not send reset emails or verify mailbox ownership. The request screen does not disclose whether an email is registered. After successful factor verification, the user can set a new password; the reset authorization expires after five minutes and can be used once, and all previous sessions are revoked. If both the authenticator and all recovery codes are lost, this minimal project has no account-recovery bypass. It intentionally does not include email verification, email-based recovery, authenticator replacement, or passkeys.
+Haven can email an eight-digit password reset code through Resend. Enter it in the browser that requested it within ten minutes. After verification, you have five minutes to choose a new password. Updating it signs out every device. The next sign-in still requires the enrolled authenticator or a recovery code. A user who has never enrolled will be prompted to enroll at sign-in. The authenticator and recovery-code reset option also works when email is disabled.
+
+### Configure email reset on your existing Render service
+
+1. Choose your sender. For a first test, use `onboarding@resend.dev` and register a Haven account with the same email address you use for Resend. For delivery to other users, open **Domains → Add Domain** in Resend, enter a domain or subdomain you control, add the DNS records Resend displays at your DNS provider, and wait for **Verified**. Choose a sender on that exact domain, such as `reset@auth.yourdomain.com` if you verified `auth.yourdomain.com`.
+2. Open **API Keys** in Resend and create a sending-only key. Scope it to your verified sending domain when applicable. Copy the value while it is displayed.
+3. In **Render → your existing Haven web service → Environment**, add both settings below. Choose **Save only** if you are about to push the code. Keep the API key in the server environment. Keep your current Turso settings and application secret.
+4. Copy the ZIP contents into the folder containing `package.json`, commit the replacement files to your connected branch, and push. Let the existing Render checks and deployment finish. If automatic deployment is off, use **Manual Deploy → Deploy latest commit**. If the new code is already running, choose **Save and deploy** when saving the variables. The app creates the additional table and indexes on startup.
+5. Open the hosted sign-in page in a private window. Choose **Forgot password? → Email me a code**, enter the eight digits in the same browser, set a new password, then sign in with it and complete two-step verification.
+
+| Server variable | Value |
+| --- | --- |
+| `RESEND_API_KEY` | Your private sending key from Resend |
+| `RESET_EMAIL_FROM` | A plain sender address, either the test sender above or an address on your verified domain |
+
+For local use, add the same two values to your existing private `.env`, restart Node with `npm start`, and open `https://localhost:3443` with the default project settings. For a fresh checkout, follow the localhost setup earlier in this README first. The server reads configuration on startup. Leaving both settings empty keeps authenticator-based recovery available. Supplying only one setting prevents startup.
+
+**Troubleshooting.** If the forgot-password form only mentions an authenticator, check that both variables are on the running service and that it deployed the updated commit. If the email never arrives, check Spam, Resend’s email activity, the spelling of the registered Haven address, and the sender restrictions above. Render logs the event `password_reset_email_delivery_failed` if the provider call fails. Request a new code after correcting a delivery issue. A request in the same browser replaces its previous code. After too many attempts, wait for the 15-minute limit to expire.
+
+Provider documentation: [Resend test sender](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain), [domain verification](https://resend.com/docs/dashboard/domains/introduction), [API keys](https://resend.com/docs/dashboard/api-keys/introduction), [Render environment variables](https://render.com/docs/configure-environment-variables).
 
 ## Security controls
 

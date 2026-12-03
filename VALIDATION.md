@@ -1,6 +1,10 @@
 # Validation record
 
-## Current login and recovery feature revision — 3 December 2026
+## Email password reset update
+
+Node.js 24.22.3 passed the project's static checks and all 45 automated tests. The email cases cover existing and unknown accounts, wrong and expired codes, resubmission quotas, concurrent claims, replay, session revocation, and MFA after a password change. The provider adapter was exercised with controlled HTTP responses. Live Resend inbox delivery and a hosted Render/Turso deployment require the owner's settings. The new forms reuse the existing responsive card and input styles. Browser viewport rendering was not verified.
+
+## Earlier login and recovery feature revision — 3 December 2026
 
 This revision adds the requested login and registration conveniences while retaining the existing Node.js security backend and the existing Turso schema. The login page now includes Remember me and Forgot password. Password fields on login, registration, and password reset have progressive show/hide controls. Registration and password reset include password requirements and a client-side strength hint; this hint is advisory only, and the server continues to enforce the actual password policy.
 

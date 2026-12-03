@@ -1,3 +1,4 @@
+import { sendResetCode } from '../lib/reset-mail.mjs';
 import { page } from '../lib/views.mjs';
 import test, { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +10,7 @@ import { join } from 'node:path';
 import { createApp, COOKIE } from '../lib/app.mjs';
 import { digest, totp, unseal, newTotpSecret, seal } from '../lib/crypto.mjs';
 let app, server, config, port, folder, agent;
+const mailbox = [];
 let screenBehavior = 'safe';
 const password = 'Moonlit gardens carry 82 lanterns!';
 
@@ -53,7 +55,9 @@ class Browser {
 before(async () => {
   folder = mkdtempSync(join(tmpdir(), 'secure-auth-tests-'));
   config = { origin: 'https://localhost', transport: 'direct', secret: randomBytes(32), dataDir: folder, hibp: false };
-  app = await createApp(config, { screenPassword: async () => {
+  config.resendKey = 'test-key';
+  config.resetFrom = 'reset@example.test';
+  app = await createApp(config, { sendResetCode: async (_, email, code) => { mailbox.push({ email, code }); }, screenPassword: async () => {
     if (screenBehavior === 'offline') throw new Error('Simulated password screening outage.');
     return screenBehavior === 'breached';
   } });
@@ -64,6 +68,7 @@ before(async () => {
   port = server.address().port; config.origin = `https://localhost:${port}`;
 });
 beforeEach(async () => {
+  mailbox.length = 0;
   config.hibp = false;
   screenBehavior = 'safe';
   await app.store.db.exec('DELETE FROM recovery_codes; DELETE FROM sessions; DELETE FROM users; DELETE FROM rate_limits; DELETE FROM security_events;');
@@ -301,7 +306,7 @@ test('Password reset requires an existing MFA factor, updates the hash, and revo
   const loggedIn = await browser.request('/logged-in');
   const loggedOut = await browser.request('/logout', { method: 'POST', data: { csrf: browser.token(loggedIn) } });
   assert.equal(loggedOut.status, 303);
-  const forgot = await browser.request('/forgot-password');
+  const forgot = await browser.request('/forgot-password/factor');
   const requested = await browser.request('/forgot-password', { method: 'POST', data: { csrf: browser.token(forgot), email: 'person@example.com' } });
   assert.equal(requested.status, 303);
   assert.equal(requested.headers.location, '/mfa');
@@ -341,7 +346,7 @@ test('Password reset requires an existing MFA factor, updates the hash, and revo
 });
 test('Forgot-password requests do not reveal whether an email is registered', async () => {
   const browser = new Browser();
-  const page = await browser.request('/forgot-password');
+  const page = await browser.request('/forgot-password/factor');
   const requested = await browser.request('/forgot-password', { method: 'POST', data: {
     csrf: browser.token(page), email: 'not-registered@example.com'
   } });
@@ -368,7 +373,7 @@ test('An unused recovery code can authorize a password reset and is consumed onc
 
   const loggedIn = await browser.request('/logged-in');
   await browser.request('/logout', { method: 'POST', data: { csrf: browser.token(loggedIn) } });
-  const forgot = await browser.request('/forgot-password');
+  const forgot = await browser.request('/forgot-password/factor');
   await browser.request('/forgot-password', { method: 'POST', data: { csrf: browser.token(forgot), email: 'person@example.com' } });
   const mfa = await browser.request('/mfa');
   const verified = await browser.request('/mfa', { method: 'POST', data: { csrf: browser.token(mfa), code: recoveryCode } });
@@ -390,7 +395,7 @@ test('Password reset authorization is single-use and invalid passwords do not co
   const { secret } = await browser.enroll();
   const loggedIn = await browser.request('/logged-in');
   await browser.request('/logout', { method: 'POST', data: { csrf: browser.token(loggedIn) } });
-  const forgot = await browser.request('/forgot-password');
+  const forgot = await browser.request('/forgot-password/factor');
   await browser.request('/forgot-password', { method: 'POST', data: { csrf: browser.token(forgot), email: 'person@example.com' } });
   const mfa = await browser.request('/mfa');
   await app.store.prepare('UPDATE users SET last_totp_step=-1 WHERE email=?').run('person@example.com');
@@ -426,4 +431,87 @@ test('Registration escapes the submitted name when the form is shown again', () 
   const html = page('register', { name: '<script>alert(1)</script>' });
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.equal(html.includes('<script>alert(1)</script>'), false);
+});
+
+async function requestEmail(browser, email) {
+  const view = await browser.request('/forgot-password');
+  assert.match(view.body, /action="\/email-reset\/request"/);
+  const sent = await browser.request('/email-reset/request', { method: 'POST', data: { csrf: browser.token(view), email } });
+  assert.equal(sent.headers.location, '/email-reset/code');
+  return browser.request(sent.headers.location);
+}
+function submitCode(browser, view, code) {
+  return browser.request('/email-reset/code', { method: 'POST', data: { csrf: browser.token(view), code } });
+}
+
+test('Email code authorizes one password change, revokes active sessions and preserves enrolled MFA', async () => {
+  const device = new Browser();
+  await device.register();
+  await device.login();
+  await device.enroll();
+  assert.equal((await device.request('/logged-in')).status, 200);
+  const b = new Browser();
+  const view = await requestEmail(b, 'Person@Example.com');
+  assert.equal(mailbox[0].email, 'person@example.com');
+  const code = mailbox[0].code;
+  assert.match(code, /^\d{8}$/);
+  const row = await app.store.prepare('SELECT code_hash FROM email_resets').get();
+  assert.notEqual(row.code_hash, code);
+  const savedCookie = b.cookie;
+  const responses = await Promise.all([submitCode(b, view, code), submitCode(b, view, code)]);
+  assert.equal(responses.filter(r => r.headers.location === '/password-reset').length, 1);
+  const won = responses.find(r => r.headers.location === '/password-reset');
+  b.cookie = won.headers['set-cookie'][0].split(';')[0];
+  assert.equal((await b.request('/logged-in')).headers.location, '/login');
+  const reset = await b.request('/password-reset');
+  const pass = 'March raindrops decorate the whole garden!';
+  const changed = await b.request('/password-reset', { method: 'POST', data: {
+    csrf: b.token(reset), password: pass, confirm_password: pass
+  } });
+  assert.equal(changed.headers.location, '/login');
+  assert.equal((await device.request('/logged-in')).headers.location, '/login');
+  const replay = new Browser(); replay.cookie = savedCookie;
+  assert.equal((await submitCode(replay, view, code)).status, 403);
+  assert.equal((await b.login()).status, 401);
+  assert.equal((await b.login('person@example.com', pass)).headers.location, '/mfa');
+  assert.match((await b.request('/mfa')).body, /Verify your sign-in/);
+});
+
+test('Email reset conceals unknown accounts and binds codes to the requesting browser with expiry', async () => {
+  const b = new Browser(), other = new Browser();
+  await b.register();
+  const known = await requestEmail(b, 'person@example.com');
+  const missing = await requestEmail(other, 'missing@example.com');
+  assert.equal(mailbox.length, 1);
+  assert.equal(known.body.replace(b.token(known), ''), missing.body.replace(other.token(missing), ''));
+  assert.equal((await submitCode(other, missing, mailbox[0].code)).status, 422);
+  const oldCode = mailbox[0].code;
+  const second = await requestEmail(b, 'person@example.com');
+  assert.equal((await submitCode(b, known, oldCode)).status, 403);
+  await app.store.prepare('UPDATE email_resets SET expires_at=0').run();
+  assert.equal((await submitCode(b, second, mailbox[1].code)).status, 422);
+  assert.equal((await b.request('/password-reset')).headers.location, '/login');
+});
+
+test('Email code guess quota persists across new requests', async () => {
+  const b = new Browser();
+  await b.register();
+  let view = await requestEmail(b, 'person@example.com');
+  for (let i = 0; i < 5; i++) assert.equal((await submitCode(b, view, 'invalid')).status, 422);
+  view = await requestEmail(b, 'person@example.com');
+  assert.equal((await submitCode(b, view, mailbox.at(-1).code)).status, 429);
+});
+
+test('Resend adapter sends the code as plain text and handles service rejection', async () => {
+  await sendResetCode(config, 'person@example.com', '01234567', async (url, init) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    assert.equal(init.headers.Authorization, 'Bearer test-key');
+    const mail = JSON.parse(init.body);
+    assert.deepEqual(mail.to, ['person@example.com']);
+    assert.equal(mail.from, config.resetFrom);
+    assert.match(mail.text, /01234567/);
+    return new Response('{}', { status: 200 });
+  });
+  await assert.rejects(sendResetCode(config, 'person@example.com', '01234567',
+    async () => new Response(null, { status: 403 })), /rejected/);
 });
